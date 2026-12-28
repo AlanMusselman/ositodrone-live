@@ -1457,6 +1457,10 @@
       <div>
         <h2 class="sec-head">1. STARTER PARAMETRIC TEMPLATES</h2>
         <div class="preset-grid">
+          <button class="preset-btn" onclick="addPublicTemplate('minicub65_v2')" style="border-color:#10B981;">
+            <strong>MINICUB65 V2 PRO</strong>
+            65mm Ducted &bull; Diamond FC
+          </button>
           <button class="preset-btn" onclick="addPublicTemplate('quad_duct')">
             <strong>PROP DUCT GUARD</strong>
             80mm Venturi Shroud
@@ -1723,6 +1727,62 @@
       });
     }
 
+    function makeMiniCub65V2Tris() {
+      // Parametric 65mm wheelbase ducted micro-drone frame (Grizzly-Ring 65 V2 Pro)
+      // Real dimensions when scaled to sx=83.1, sy=83.1, sz=16.0 mm:
+      //   65mm diagonal motor-to-motor -> motor centers at (+/-22.98, +/-22.98) mm
+      //   32.6mm ID / 35.8mm OD ducts, diamond 25.5x25.5mm FC mount ring, 4x M2 standoffs
+      var W = 83.1, H = 16.0;
+      var off = (65.0 * 0.5) / Math.SQRT2; // 22.98 mm
+      var all = [];
+      var ductOuterR = 18.0, ductInnerR = 16.3;
+      var ductCyl = makeCylinderTris(40, ductInnerR / ductOuterR);
+      var padCyl = makeCylinderTris(24, 0.36); // Ø12.4mm pad w/ motor bore
+      var standoffCyl = makeCylinderTris(20, 0.42);
+      var box = makeBoxTris();
+      var corners = [[off, off], [-off, off], [-off, -off], [off, -off]];
+      for (var i = 0; i < corners.length; i++) {
+        var cx = corners[i][0], cy = corners[i][1];
+        // Duct shroud (0..11.2mm height)
+        all = all.concat(transformTris(ductCyl, ductOuterR * 2 / W, ductOuterR * 2 / W, 11.2 / H, cx / W, cy / W, 0));
+        // Motor mount pad
+        all = all.concat(transformTris(padCyl, 12.6 / W, 12.6 / W, 3.2 / H, cx / W, cy / W, 0));
+        // Cross struts inside duct
+        all = all.concat(transformTris(box, (ductInnerR * 2.04) / W, 2.2 / W, 2.6 / H, cx / W, cy / W, 0));
+        all = all.concat(transformTris(box, 2.2 / W, (ductInnerR * 2.04) / W, 2.6 / H, cx / W, cy / W, 0));
+        // Radial arm to center hub
+        var ang = Math.atan2(cy, cx);
+        var armLen = Math.hypot(cx, cy);
+        var armTris = transformTris(box, armLen, 4.4, 3.0, -armLen * 0.5, 0, 0);
+        var ca = Math.cos(ang), sa = Math.sin(ang);
+        all = all.concat(armTris.map(function(t) {
+          return t.map(function(v) {
+            return [(v[0] * ca - v[1] * sa + cx) / W, (v[0] * sa + v[1] * ca + cy) / W, v[2] / H];
+          });
+        }));
+      }
+      // Diamond 45-deg rotated 25.5x25.5mm FC mount frame + 4 M2 standoffs
+      var fcHalf = 12.75; // 25.5 / 2
+      var fcCorners = [[0, fcHalf * Math.SQRT2], [fcHalf * Math.SQRT2, 0], [0, -fcHalf * Math.SQRT2], [-fcHalf * Math.SQRT2, 0]];
+      for (var k = 0; k < 4; k++) {
+        var sxp = fcCorners[k][0], syp = fcCorners[k][1];
+        all = all.concat(transformTris(standoffCyl, 5.2 / W, 5.2 / W, 16.0 / H, sxp / W, syp / W, 0));
+        var nx = fcCorners[(k + 1) % 4][0], ny = fcCorners[(k + 1) % 4][1];
+        var dx = nx - sxp, dy = ny - syp, len = Math.hypot(dx, dy), ea = Math.atan2(dy, dx);
+        var edgeTris = transformTris(box, len, 3.0, 2.8, 0, 0, 0);
+        var cea = Math.cos(ea), sea = Math.sin(ea);
+        all = all.concat(edgeTris.map(function(t) {
+          return t.map(function(v) {
+            return [(v[0] * cea - v[1] * sea + (sxp + nx) * 0.5) / W, (v[0] * sea + v[1] * cea + (syp + ny) * 0.5) / W, v[2] / H];
+          });
+        }));
+      }
+      // Center battery bay cradle rails
+      all = all.concat(transformTris(box, 38.0 / W, 2.4 / W, 5.5 / H, 0, 8.8 / W, 0));
+      all = all.concat(transformTris(box, 38.0 / W, 2.4 / W, 5.5 / H, 0, -8.8 / W, 0));
+      return all;
+    }
+
     function makeVenturiDuctTris() {
       var all = [];
       var segs = 64, rings = 8;
@@ -1861,7 +1921,9 @@
 
     function addPrimitive(kind) {
       var name = '20mm_XYZ_Calibration_Cube', tris = null, sx = 20, sy = 20, sz = 20, color = '#7077CF';
-      if (kind === 'duct') {
+      if (kind === 'minicub65_v2') {
+        tris = makeMiniCub65V2Tris(); name = 'Osito_MiniCub65_V2_Pro_65mm_Frame'; sx = 83.1; sy = 83.1; sz = 16; color = '#10B981';
+      } else if (kind === 'duct') {
         tris = makeVenturiDuctTris(); name = 'Venturi_Duct_Ring'; sx = 80; sy = 80; sz = 16; color = '#7077CF';
       } else if (kind === 'wing') {
         tris = makeNacaWingTris(); name = 'NACA2412_Airfoil_Wing'; sx = 140; sy = 42; sz = 9; color = '#5A8DEE';
@@ -1889,7 +1951,8 @@
 
     function addPublicTemplate(tpl) {
       // Never wipe existing parts on the plate — spawn next to existing objects with support clearance
-      if (tpl === 'quad_duct') addPrimitive('duct');
+      if (tpl === 'minicub65_v2') addPrimitive('minicub65_v2');
+      else if (tpl === 'quad_duct') addPrimitive('duct');
       else if (tpl === 'test_wing') addPrimitive('wing');
       else if (tpl === 'enclosure') addPrimitive('box');
       else if (tpl === 'spur_gear') addPrimitive('gear');
